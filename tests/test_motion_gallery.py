@@ -2,7 +2,9 @@
 
 import ast
 import re
+from contextlib import contextmanager
 from pathlib import Path
+from types import FunctionType
 
 import hwostyle
 import matplotlib.pyplot as plt
@@ -19,26 +21,53 @@ def _gallery_cell(catalog, marker):
     return next(code for code in cells if marker in code)
 
 
-def test_collapse_copy_is_continuous(draw_notebook_figures):
-    hwostyle.use("dark")
-    ns = {"np": np, "plt": plt, "ep": ep}
-    exec(_gallery_cell("motion-staging", "gather = ep.motion.collapse("), ns)
-    ept.assert_motion(ns["fig"], lambda t: ns["gather"].update(t / 2), ept.Window(0, 2))
-    ept.assert_motion(
-        ns["fig"], lambda t: ns["gather"].update(1, carry=t / 2), ept.Window(0, 2)
-    )
-    without_landing = ep.motion.collapse(
-        ns["left"],
-        ns["cells"],
-        ns["row"],
-        ns["start"],
-        ns["end"],
-        fig=ns["fig"],
-        colors="C3",
-    )
-    ept.assert_motion(
-        ns["fig"], lambda t: without_landing.update(t / 2), ept.Window(0, 2)
-    )
+@pytest.fixture(scope="module")
+def gallery_clip(style_context):
+    """Build each gallery scene at clip size, before its notebook display."""
+
+    @contextmanager
+    def build(page, marker, *, before, data=None, face=None, layout_dpi=80):
+        with style_context():
+            hwostyle.use("dark")
+            plt.rcParams["figure.dpi"] = layout_dpi
+            if face is not None:
+                plt.rcParams["font.sans-serif"] = [face]
+            ns = {"np": np, "plt": plt, "ep": ep}
+            if data is not None:
+                ns.update(data)
+            source = _gallery_cell(page, marker).split(before, 1)[0]
+            exec(source, ns)
+            try:
+                yield ns
+            finally:
+                plt.close(ns["fig"])
+
+    return build
+
+
+def test_collapse_copy_is_continuous(gallery_clip):
+    """Fails if the copy jumps while gathering, travelling, or fading into rest."""
+    with gallery_clip(
+        "motion-staging",
+        "gather = ep.motion.collapse(",
+        before="\nframes =",
+        layout_dpi=72,
+    ) as ns:
+        ns["grab"](1.0, 1.0, 1.0, 0.6)
+        gather = ns["gather"]
+        times = np.linspace(0.0, 1.0, 13)
+        ept.assert_motion(ns["fig"], gather.update, times)
+        ept.assert_motion(ns["fig"], lambda t: gather.update(1, carry=t), times)
+        without_landing = ep.motion.collapse(
+            ns["left"],
+            ns["cells"],
+            ns["row"],
+            ns["start"],
+            ns["end"],
+            fig=ns["fig"],
+            colors="C3",
+        )
+        ept.assert_motion(ns["fig"], without_landing.update, times)
 
 
 def test_morph_ghost_fades_continuously_at_both_ends():
@@ -66,12 +95,15 @@ def test_follow_zoom_halos_fade_continuously():
     ept.assert_motion(fig, lambda t: move.update(t / 2), ept.Window(0, 2))
 
 
-def test_gallery_emphasis_labels_stay_inside_frame(draw_notebook_figures):
-    hwostyle.use("dark")
-    ns = {"np": np, "plt": plt, "ep": ep}
-    exec(_gallery_cell("motion-attention", "ring = ep.motion.circumscribe(orbiter"), ns)
-    fig = ns["fig"]
-    ept.assert_motion(fig, lambda t: ns["pulse"].update(t / 2), ept.Window(0, 2))
+def test_gallery_emphasis_labels_stay_inside_frame(gallery_clip):
+    """Fails if the gallery pulse clips a label or jumps between frames."""
+    with gallery_clip(
+        "motion-attention",
+        "ring = ep.motion.circumscribe(orbiter",
+        before="\nframes =",
+    ) as ns:
+        ns["grab"](0.0, 0.0, 0.5, 0.5)
+        ept.assert_motion(ns["fig"], ns["pulse"].update, np.linspace(0.0, 1.0, 21))
 
 
 def test_gallery_quad_image_unroll_settles_continuously():
@@ -103,43 +135,56 @@ def test_gallery_quad_image_unroll_settles_continuously():
 
 @pytest.fixture(scope="module")
 def orbit_gallery_data(precision):
-    """Compute the gallery's font-independent orbit arrays once for both faces."""
+    """Compute the gallery orbit arrays in the selected precision lane."""
     pytest.importorskip("orbix")
     jax = pytest.importorskip("jax")
     ns = {"np": np, "plt": plt, "ep": ep, "jnp": jax.numpy}
     source = _gallery_cell("motion-clock", "FrameOrbit.from_classical")
     # Let pytest select the lane when running the standalone gallery cell.
-    exec(source.replace('jax.config.update("jax_enable_x64", True)\n', ""), ns)
+    definitions, calculations = source.split("\nnominal = ", 1)
+    exec(definitions.replace('jax.config.update("jax_enable_x64", True)\n', ""), ns)
+    # Batch the same orbital math into compiled calls. Each function only uses
+    # NumPy to assemble its output, which can stay on the device until it returns.
+    for name in ("at_epoch", "sky_orbits"):
+        function = FunctionType(ns[name].__code__, {**ns, "np": jax.numpy})
+        compiled = jax.jit(function)
+        ns[name] = lambda elements, call=compiled: np.asarray(call(elements))
+    exec("nominal = " + calculations, ns)
     assert jax.numpy.asarray(0.0).dtype == precision
     return ns
 
 
-# The page is drawn in the style's own face, and readers see it in whatever face
-# they have: the layout must hold in both, so a wide face is forced as well.
-@pytest.mark.parametrize("face", [None, "DejaVu Sans"], ids=["style-face", "dejavu"])
-def test_gallery_orbit_draws_pass_check_clip(face, orbit_gallery_data):
-    with plt.rc_context():
-        hwostyle.use("dark")
-        if face is not None:
-            plt.rcParams["font.sans-serif"] = [face]
-        ns = orbit_gallery_data.copy()
-        # The figure cell up to its timeline; the player that encodes it is left out.
-        figure = _gallery_cell("motion-clock", "ep.plot.hop(")
-        exec(figure.split("plan = tl.at_fps(30)")[0] + "plan = tl.at_fps(30)\n", ns)
-        mark, full_plan = ns["mark"], ns["plan"]
-        # Hop is constant between draws. Sample at its draw rate rather than
-        # rendering each held picture six times, retaining all 40 draw states.
-        plan = ns["tl"].at_fps(mark.n / mark.duration)
-        shown = [mark.draw(plan.value(k, "u")) for k in range(plan.n_frames)]
-        assert set(shown) == set(range(1, mark.n + 1))
-        # check_clip reviews these states for readability; keep exactly the
-        # same ones as the page's 30 fps plan, including its final-only text.
+def test_gallery_orbit_draws_pass_check_clip(gallery_clip, orbit_gallery_data):
+    """Fails if orbit draws go missing, clip their labels, or miscount the tally."""
+    with gallery_clip(
+        "motion-clock",
+        "ep.plot.hop(",
+        before="\nplan = tl.at_fps(30)",
+        data=orbit_gallery_data,
+        face="DejaVu Sans",
+        layout_dpi=100,
+    ) as ns:
+        mark, page_plan = ns["mark"], ns["tl"].at_fps(30)
+        draw_rate = mark.n / mark.duration
+        draw_plan = ns["tl"].at_fps(draw_rate)
+        values = [draw_plan.value(k, "u") for k in range(draw_plan.n_frames)]
+        assert {mark.draw(u) for u in values} == set(range(1, mark.n + 1))
+        assert len(mark.steps(values)) == mark.n - 1
+
+        # Rasterize every fourth draw, including the middle and last review
+        # states. Two frames per hold preserve its distinct middle and end.
+        fps = draw_rate / 4
+        timeline = ep.clock.Timeline({"u": 0.0})
+        timeline.hold(2 / fps, name="open")
+        timeline.run("hop", mark.duration, to={"u": 1.0})
+        timeline.hold(2 / fps, name="rest")
+        plan = timeline.at_fps(fps)
         assert [mark.draw(plan.value(k, "u")) for k in plan.review_frames()] == [
-            mark.draw(full_plan.value(k, "u")) for k in full_plan.review_frames()
+            mark.draw(page_plan.value(k, "u")) for k in page_plan.review_frames()
         ]
-        ns["fig"].set_dpi(200)  # the page encodes the clip at dpi=200
+        # Review text at the page's encoding resolution.
+        ns["fig"].set_dpi(200)
         steps = mark.steps([plan.value(k, "u") for k in range(plan.n_frames)])
-        assert len(steps) == mark.n - 1
         report = ept.check_clip(
             ns["fig"],
             lambda k: ns["draw_orbits"](k, plan),

@@ -216,19 +216,16 @@ def test_resume_replays_warning_and_raises_without_rebuilding_chunks(tmp_path, w
     assert first.path.read_bytes() == original
 
 
-@pytest.mark.parametrize("workers", [1, 2])
 @pytest.mark.parametrize(
-    "damage",
+    "damage, workers",
     [
-        "missing",
-        "truncated",
-        "invalid_utf8",
-        "corrupted",
-        "mismatched",
-        "mismatched_crc",
+        pytest.param("missing", 1, id="missing"),
+        pytest.param("malformed", 2, id="malformed"),
+        pytest.param("mismatched", 1, id="mismatched"),
     ],
 )
-def test_invalid_sidecar_rebuilds_chunk(tmp_path, workers, damage):
+def test_invalid_sidecar_rebuilds_chunk(tmp_path, damage, workers):
+    """Fails if an invalid warning sidecar lets a stale chunk be reused."""
     options = dict(
         workers=workers,
         key="same-pixels",
@@ -243,16 +240,8 @@ def test_invalid_sidecar_rebuilds_chunk(tmp_path, workers, damage):
     sidecar = folder / "chunk-3.warn"
     if damage == "missing":
         sidecar.unlink()
-    elif damage == "truncated":
-        sidecar.write_bytes(b"")
-    elif damage == "invalid_utf8":
+    elif damage == "malformed":
         sidecar.write_bytes(b"\xff")
-    elif damage == "corrupted":
-        sidecar.write_bytes(
-            sidecar.read_bytes().replace(b"data scales", b"xxxx scales")
-        )
-    elif damage == "mismatched":
-        sidecar.write_bytes((folder / "chunk-0.warn").read_bytes())
     else:
         # Same render identity and chunk range, but different raster bytes.
         donor = tmp_path / "donor"

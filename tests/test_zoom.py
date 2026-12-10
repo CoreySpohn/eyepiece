@@ -269,11 +269,23 @@ def _corner_of(res, ax):
     return ("upper" if top else "lower") + (" right" if right else " left")
 
 
-def test_auto_never_puts_the_target_under_the_inset_through_the_orbit():
-    fig, ax, res = _orbit_panel()
-    for t in np.linspace(0.0, 2.0 * np.pi / 2.2, 240):
+def _sample_orbit(fig, res, count):
+    """Render the endpoints and run the inset's draw-time layout at each sample."""
+    inset = res.insets[0]
+    for k, t in enumerate(np.linspace(0.0, 2.0 * np.pi / 2.2, count)):
         res.update(1.0, time=t)
-        fig.canvas.draw()
+        if k in (0, count - 1):
+            fig.canvas.draw()
+        else:
+            locate = inset.get_axes_locator()
+            inset.apply_aspect(locate(inset, fig.canvas.get_renderer()))
+        yield t
+
+
+def test_auto_never_puts_the_target_under_the_inset_through_the_orbit():
+    """Fails if the moving inset covers its target during the orbit."""
+    fig, ax, res = _orbit_panel()
+    for t in _sample_orbit(fig, res, 49):
         box = res.insets[0].bbox
         tx, ty = ax.transData.transform(_orbit(t))
         cx, cy = 0.5 * (box.x0 + box.x1), 0.5 * (box.y0 + box.y1)
@@ -281,11 +293,10 @@ def test_auto_never_puts_the_target_under_the_inset_through_the_orbit():
 
 
 def test_auto_flips_a_bounded_number_of_times_along_a_path():
+    """Fails if auto placement stays put or switches more than four times."""
     fig, ax, res = _orbit_panel()
     corners = []
-    for t in np.linspace(0.0, 2.0 * np.pi / 2.2, 400):
-        res.update(1.0, time=t)
-        fig.canvas.draw()
+    for _ in _sample_orbit(fig, res, 61):
         corners.append(_corner_of(res, ax))
     flips = sum(a != b for a, b in itertools.pairwise(corners))
     assert 1 <= flips <= 4

@@ -126,25 +126,69 @@ def test_weigh_sets_only_the_groups_it_names():
 # Axis build
 
 
-@pytest.mark.parametrize("mode", MODES)
-@pytest.mark.parametrize("log", [False, True])
-def test_axis_build_ends_on_the_finished_axes_and_only_adds_ink(mode, log):
+@pytest.mark.parametrize(
+    "mode, log, axis, title, label",
+    [
+        pytest.param("light", False, "both", True, False, id="light-linear"),
+        pytest.param("light", True, "both", False, True, id="light-log"),
+        pytest.param("dark", False, "both", False, False, id="dark-linear"),
+        pytest.param("dark", True, "both", True, True, id="dark-log"),
+        pytest.param("light", False, "x", True, False, id="x-reveal"),
+        pytest.param("dark", False, "x", False, False, id="x-keep"),
+        pytest.param("dark", False, "y", True, True, id="y-reveal"),
+        pytest.param("light", False, "y", False, True, id="y-keep"),
+    ],
+)
+def test_axis_build_adds_ink_in_order_and_rests_exactly(mode, log, axis, title, label):
+    """Fails if axes lose ink, change limits, or reveal titles out of order."""
     hwostyle.use(mode)
     fig, ax = _axes(log)
+    center = ax.set_title("Center")
+    left = ax.set_title("Left", loc="left", alpha=0.65)
+    right = ax.set_title("Right", loc="right", alpha=0.4)
+    right.set_visible(False)
+    titles = (center, left, right)
+    alphas = [text.get_alpha() for text in titles]
     plain = _pixels(fig)
     limits = (ax.get_xlim(), ax.get_ylim())
-    build = ep.motion.build_axes(ax)
+    spine_end = 0.7 if axis == "both" else 0.6
+    build = ep.motion.build_axes(
+        ax, axis=axis, label=label, spine_end=spine_end, title=title
+    )
     np.testing.assert_array_equal(_pixels(fig), plain)  # made at rest
     face = fig.get_facecolor()
     inks = []
-    for u in np.linspace(0.0, 1.0, 21):
+    for u in np.linspace(0.0, 1.0, 21 if axis == "both" else 7):
         build.update(u)
         inks.append(_ink(_pixels(fig), face))
         assert (ax.get_xlim(), ax.get_ylim()) == limits
-    assert inks[0] < 0.2 * inks[-1]
+    if axis == "both":
+        assert inks[0] < 0.2 * inks[-1]
     assert all(b >= a - 3 for a, b in pairwise(inks)), inks
     np.testing.assert_array_equal(_pixels(fig), plain)
+
+    before_label, during_label = (0.75, 0.9) if axis == "both" else (0.5, 0.8)
+    for u in (0.0, before_label):
+        build.update(u)
+        if title:
+            assert all(text.get_alpha() == 0.0 for text in titles)
+        else:
+            assert [text.get_alpha() for text in titles] == alphas
+        assert not right.get_visible()
+
+    build.update(during_label)
+    if title:
+        assert 0.0 < center.get_alpha() < 1.0
+        assert 0.0 < left.get_alpha() < 0.65
+    else:
+        assert [text.get_alpha() for text in titles] == alphas
+    build.update(1.0)
+    assert [text.get_alpha() for text in titles] == alphas
+    np.testing.assert_array_equal(_pixels(fig), plain)
     build.update(0.3)
+    build.update(1.0)
+    np.testing.assert_array_equal(_pixels(fig), plain)
+    build.update(0.0)
     build.update(1.0)
     np.testing.assert_array_equal(_pixels(fig), plain)
 
@@ -180,67 +224,6 @@ def test_axis_label_writes_on_after_the_spine():
 
     assert label_ink(0.6) == 0
     assert 0 < label_ink(0.8) < label_ink(1.0)
-
-
-def _assert_axis_build_titles(mode, axis, before_label, during_label, title, label):
-    hwostyle.use(mode)
-    fig, ax = _axes()
-    center = ax.set_title("Center")
-    left = ax.set_title("Left", loc="left", alpha=0.65)
-    right = ax.set_title("Right", loc="right", alpha=0.4)
-    right.set_visible(False)
-    titles = (center, left, right)
-    alphas = [text.get_alpha() for text in titles]
-    plain = _pixels(fig)
-    build = ep.motion.build_axes(ax, axis=axis, label=label, spine_end=0.6, title=title)
-    np.testing.assert_array_equal(_pixels(fig), plain)
-
-    for u in (0.0, before_label):
-        build.update(u)
-        if title:
-            assert all(text.get_alpha() == 0.0 for text in titles)
-        else:
-            assert [text.get_alpha() for text in titles] == alphas
-        assert not right.get_visible()
-
-    build.update(during_label)
-    if title:
-        assert 0.0 < center.get_alpha() < 1.0
-        assert 0.0 < left.get_alpha() < 0.65
-    else:
-        assert [text.get_alpha() for text in titles] == alphas
-    build.update(1.0)
-    assert [text.get_alpha() for text in titles] == alphas
-    np.testing.assert_array_equal(_pixels(fig), plain)
-    build.update(0.0)
-    build.update(1.0)
-    np.testing.assert_array_equal(_pixels(fig), plain)
-
-
-@pytest.mark.parametrize(
-    "axis, before_label, during_label",
-    [("x", 0.5, 0.8), ("y", 0.5, 0.8), ("both", 0.75, 0.9)],
-)
-@pytest.mark.parametrize("mode, label", [("light", False), ("dark", True)])
-def test_axis_build_titles_arrive_last_only_when_requested(
-    mode, axis, before_label, during_label, label
-):
-    _assert_axis_build_titles(
-        mode, axis, before_label, during_label, title=True, label=label
-    )
-
-
-@pytest.mark.parametrize(
-    "axis, before_label, during_label",
-    [("x", 0.5, 0.8), ("y", 0.5, 0.8), ("both", 0.75, 0.9)],
-)
-@pytest.mark.parametrize("mode, label", [("dark", False), ("light", True)])
-def test_axis_build_leaves_existing_titles_untouched_when_not_requested(
-    mode, axis, before_label, during_label, label
-):
-    _assert_axis_build_titles(
-        mode, axis, before_label, during_label, title=False, label=label
-    )
 
 
 @pytest.mark.parametrize("loc", ["center", "left", "right"])

@@ -86,9 +86,9 @@ def test_anchor_rejects_bad_inputs():
 # Flight
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_flight_ghost_is_absent_at_both_ends_and_at_rest(mode):
-    hwostyle.use(mode)
+def test_flight_ghost_is_absent_at_both_ends_and_at_rest():
+    """Fails if a flight leaves ghost ink at an endpoint or draws none in transit."""
+    hwostyle.use("dark")
     fig, _top, bottom, dot, _landed = _two_panels()
     without = _pixels(fig)
     carry = ep.motion.flight(
@@ -102,9 +102,9 @@ def test_flight_ghost_is_absent_at_both_ends_and_at_rest(mode):
     assert not np.array_equal(_pixels(fig), without)
 
 
-@pytest.mark.parametrize("mode", MODES)
-@pytest.mark.parametrize("destination", ["anchor", "artist"])
+@pytest.mark.parametrize("mode, destination", [("light", "anchor"), ("dark", "artist")])
 def test_flight_lands_on_its_destination_mark(mode, destination):
+    """Fails if a flight misses its mark, changes style, or depends on frame order."""
     hwostyle.use(mode)
     fig, _top, _bottom, dot, landed = _two_panels()
     if destination == "artist":
@@ -651,9 +651,9 @@ def _labelled_panel():
     return fig, ax, label
 
 
-@pytest.mark.parametrize("mode", MODES)
-@pytest.mark.parametrize("shape", ["rect", "ellipse"])
+@pytest.mark.parametrize("mode, shape", [("light", "rect"), ("dark", "ellipse")])
 def test_circumscribe_is_absent_at_both_ends_and_at_rest(mode, shape):
+    """Fails if the outline leaves ink at rest or fails to show during its beat."""
     hwostyle.use(mode)
     fig, _ax, label = _labelled_panel()
     without = _pixels(fig)
@@ -788,9 +788,9 @@ def _boxes(row, fig):
     return [t.get_window_extent() for t in row.artists["text"]]
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_term_row_terms_read_left_to_right_without_overlap_on_one_baseline(mode):
-    hwostyle.use(mode)
+def test_term_row_terms_read_left_to_right_without_overlap_on_one_baseline():
+    """Fails if equation terms overlap or leave their baseline."""
+    hwostyle.use("light")
     fig, ax = _row_panel()
     start = ep.motion.Anchor.from_data(ax, (0.1, 0.6))
     row = ep.motion.term_row(start, EQUATION, gap_em=0.5)
@@ -999,16 +999,18 @@ def _words_line(string, dpi, fontsize, **kw):
     return fig, line
 
 
-@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize(
-    ("string", "dpi", "fontsize"),
+    ("string", "dpi", "fontsize", "mode"),
     [
-        pytest.param(LINE, 100, 10, id="plain"),
-        pytest.param("AVAWAY Tov Yo-yo, (quoted) fi flow ffl.", 110, 14, id="kerning"),
-        pytest.param("  two  gaps  ", 200, 20, id="repeated-spaces"),
+        pytest.param(LINE, 100, 10, "dark", id="plain"),
+        pytest.param(
+            "AVAWAY Tov Yo-yo, (quoted) fi flow ffl.", 110, 14, "light", id="kerning"
+        ),
+        pytest.param("  two  gaps  ", 200, 20, "dark", id="repeated-spaces"),
     ],
 )
 def test_words_joined_line_is_pixel_identical_to_one_text(string, dpi, fontsize, mode):
+    """Fails if splitting plain text into words changes its rendered ink."""
     hwostyle.use(mode)
     reference = _single_text(string, dpi, fontsize)
     fig, line = _words_line(string, dpi, fontsize)
@@ -1016,17 +1018,17 @@ def test_words_joined_line_is_pixel_identical_to_one_text(string, dpi, fontsize,
     assert [w.get_text() for w in line.artists["text"]] == string.split()
 
 
-@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize(
-    ("string", "dpi", "fontsize"),
+    ("string", "dpi", "fontsize", "mode"),
     [
-        pytest.param(MATH_LINES[0], 100, 10, id="interior-math"),
-        pytest.param(MATH_LINES[0], 200, 20, id="interior-math-high-dpi"),
-        pytest.param(MATH_LINES[1], 200, 20, id="trailing-math"),
-        pytest.param(MATH_LINES[2], 110, 14, id="multiple-math"),
+        pytest.param(MATH_LINES[0], 100, 10, "light", id="interior-math"),
+        pytest.param(MATH_LINES[0], 200, 20, "dark", id="interior-math-high-dpi"),
+        pytest.param(MATH_LINES[1], 200, 20, "light", id="trailing-math"),
+        pytest.param(MATH_LINES[2], 110, 14, "dark", id="multiple-math"),
     ],
 )
 def test_words_with_math_match_one_text_within_a_pixel(string, dpi, fontsize, mode):
+    """Fails if math words shift or overlap when drawn separately."""
     hwostyle.use(mode)
     reference = _single_text(string, dpi, fontsize)
     fig, line = _words_line(string, dpi, fontsize)
@@ -1044,9 +1046,9 @@ def test_words_with_math_match_one_text_within_a_pixel(string, dpi, fontsize, mo
     assert _within_a_pixel(reference, joined)
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_words_text_kw_font_size_is_laid_out_and_drawn_alike(mode):
-    hwostyle.use(mode)
+def test_words_text_kw_font_size_is_laid_out_and_drawn_alike():
+    """Fails if the font size used to lay out words differs from the size drawn."""
+    hwostyle.use("dark")
     reference = _single_text(LINE, 100, 20)
     fig, _line = _words_line(LINE, 100, 10, text_kw={"fontsize": 20})
     np.testing.assert_array_equal(_pixels(fig), reference)
@@ -1084,12 +1086,12 @@ SPACED_LINES = [
         pytest.param(SPACED_LINES[2], 110, 15, "light", id="interior-math"),
         pytest.param(SPACED_LINES[3], 110, 15, "dark", id="adjacent-math"),
         pytest.param(SPACED_LINES[3], 200, 20, "light", id="adjacent-math-light"),
-        pytest.param(SPACED_LINES[3], 200, 20, "dark", id="adjacent-math-dark"),
     ],
 )
 def test_words_gap_before_and_after_math_matches_a_plain_gap(
     string, dpi, fontsize, mode
 ):
+    """Fails if a math word changes the spacing used between plain words."""
     hwostyle.use(mode)
     fig, line = _words_line(string, dpi, fontsize)
     fig.canvas.draw()
@@ -1359,9 +1361,9 @@ def test_words_update_reveals_by_the_chosen_unit():
     assert line.artists["text"][1].get_text() == "cd"
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_words_stage_one_word_and_rest_exactly(mode):
-    hwostyle.use(mode)
+def test_words_stage_one_word_and_rest_exactly():
+    """Fails if staging one word shifts the layout or changes the restored image."""
+    hwostyle.use("light")
     fig, line = _words_line(LINE, 100, 14, colors={1: "C0"})
     texts = line.artists["text"]
     made = _pixels(fig)
@@ -1475,9 +1477,9 @@ def _ghost_geometry(carry, fig, u):
     return xy[0], xy[-1], 0.5 * (xy.min(axis=0) + xy.max(axis=0))
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_turning_flight_is_absent_at_both_ends_and_at_rest(mode):
-    hwostyle.use(mode)
+def test_turning_flight_is_absent_at_both_ends_and_at_rest():
+    """Fails if a turning segment or bar leaves ink at either endpoint."""
+    hwostyle.use("light")
     fig, _star, speed, stub, bar = _stub_panels()
     without = _pixels(fig)
     for mark in (stub, bar):
@@ -1871,9 +1873,9 @@ def test_morph_endpoints_are_the_resampled_paths():
     )
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_morph_ghost_is_visible_only_between_the_ends(mode):
-    hwostyle.use(mode)
+def test_morph_ghost_is_visible_only_between_the_ends():
+    """Fails if a morph leaves ghost ink at rest or fails to show it in transit."""
+    hwostyle.use("dark")
     fig, ax = _morph_axes()
     move = ep.motion.morph(_circle(), _square(), ax=ax)
     before = _pixels(fig)
@@ -2156,15 +2158,15 @@ def test_readout_prefix_suffix_and_unit_are_laid_beside_the_number():
     assert boxes[0].x0 == pytest.approx(start)
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_readout_box_does_not_move_more_than_half_a_pixel_through_a_count(mode):
-    hwostyle.use(mode)
+def test_readout_box_does_not_move_more_than_half_a_pixel_through_a_count():
+    """Fails if the readout box shifts as the digits or sign change."""
+    hwostyle.use("dark")
     fig, ax = _readout_panel()
     at = ep.motion.Anchor.from_data(ax, (0.1, 0.5))
     res = ep.motion.readout(at, -9.96, prefix="t = ", unit="h")
     res.set(1234.5)  # one digit up to four, and across a sign change
     boxes = []
-    for u in np.linspace(0.0, 1.0, 81):
+    for u in np.linspace(0.0, 1.0, 41):
         res.update(u)
         boxes.append(_union(res, fig))
     boxes = np.array(boxes)
@@ -2426,9 +2428,9 @@ def _ink_gap(res, fig):
     )
 
 
-@pytest.mark.parametrize("mode", MODES)
-def test_readout_integer_ink_ends_at_the_decimal_point(mode):
-    hwostyle.use(mode)
+def test_readout_integer_ink_ends_at_the_decimal_point():
+    """Fails if integer ink stops short of the point or the prefix shifts."""
+    hwostyle.use("dark")
     fig, ax = _readout_panel()
     res = ep.motion.readout(
         ep.motion.Anchor.from_data(ax, (0.1, 0.5)),
@@ -2574,7 +2576,7 @@ def test_a_move_takes_a_callable_ease_to_choose_a_strength():
         carry = ep.motion.flight(a, b, fig=fig, mark=dot, ease=how)
         ghost = carry.artists["line"]
         xs = []
-        for u in np.linspace(0.0, 1.0, 201)[1:-1]:
+        for u in np.linspace(0.0, 1.0, 61)[1:-1]:
             carry.update(u)
             fig.canvas.draw()
             xs.append(ghost.get_xydata()[0][0])

@@ -194,7 +194,8 @@ def test_manim_parity_cell_lists_all_rows():
         assert re.search(rf'^\s+"{re.escape(name)}[", ]', code, re.M), name
 
 
-def test_land_an_answer_stays_inside_the_axes(draw_notebook_figures):
+def test_land_an_answer_stays_inside_the_axes():
+    """Fails if the documented measurement or click clips its moving artists."""
     import matplotlib.pyplot as plt
 
     import eyepiece.testing as ept
@@ -203,14 +204,18 @@ def test_land_an_answer_stays_inside_the_axes(draw_notebook_figures):
     namespace = {}
     figures_before = set(plt.get_fignums())
     try:
-        for cell in check_page(page.read_text()):
-            exec(compile(cell, str(page), "exec"), namespace)
+        setup, _, clip = check_page(page.read_text())
+        # Build the animated example once, without rendering the two stills
+        # or encoding the same frames into the notebook player.
+        exec(compile(setup.split("\nfig, curve,", 1)[0], str(page), "exec"), namespace)
+        exec(compile(clip.split("\nHTML(", 1)[0], str(page), "exec"), namespace)
         fig = namespace["fig"]
         faults = ept.motion_faults(
             fig,
             lambda k: namespace["draw"](fig, k),
             range(namespace["plan"].n_frames),
             moves=[namespace["measured"], namespace["landing"]],
+            kinds=("outside",),
         )
         assert not [fault for fault in faults if fault.kind == "outside"]
     finally:

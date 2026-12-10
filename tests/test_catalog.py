@@ -45,9 +45,9 @@ CANONICAL_ALIASES = {
     "testing.caption_line": "narration.caption_line",
 }
 INSTANCES = {
-    "tl": eyepiece.Timeline,
-    "plan": eyepiece.Plan,
-    "stage": eyepiece.motion.Stage,
+    "tl": "Timeline",
+    "plan": "Plan",
+    "stage": "motion.Stage",
 }
 NAME = re.compile(r"[A-Za-z_][\w.]*")
 
@@ -104,7 +104,7 @@ def _resolve(dotted):
     """The object a catalog name refers to, or None for a documented field."""
     head, *rest = dotted.split(".")
     if head in INSTANCES:
-        obj = INSTANCES[head]
+        return _resolve(".".join((INSTANCES[head], *rest)))
     elif head in PREFIXES:
         obj = _module(PREFIXES[head])
     else:
@@ -144,8 +144,7 @@ def test_not_cataloged_names_are_public():
     assert set(NOT_CATALOGED) <= public
 
 
-@pytest.mark.parametrize("span", _use_cells())
-def test_catalog_names_resolve(span):
+def _check_use_span(span):
     match = NAME.match(span)
     assert match, f"Use column entry is not a name: {span!r}"
     name = match.group(0).rstrip(".")
@@ -172,6 +171,20 @@ def test_catalog_names_resolve(span):
         return
     for keyword in re.findall(r"(\w+)=", call.split(")")[0]):
         assert keyword in params, f"{span!r}: no parameter {keyword!r}"
+
+
+def test_catalog_names_resolve():
+    """Fails if any catalog entry names an unavailable export or argument."""
+    failures = []
+    for span in _use_cells():
+        try:
+            _check_use_span(span)
+        except pytest.skip.Exception:
+            # Only the optional Manim namespace can be skipped by _module.
+            continue
+        except Exception as exc:
+            failures.append(f"{span!r}: {type(exc).__name__}: {exc}")
+    assert not failures, "Invalid catalog entries:\n" + "\n".join(failures)
 
 
 def test_package_docstring_names_the_public_submodules():
