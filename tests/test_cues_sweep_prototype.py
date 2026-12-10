@@ -18,7 +18,11 @@ from eyepiece import _style
 
 ROOT = Path(__file__).resolve().parents[1]
 SWEEP = runpy.run_path(str(ROOT / "docs" / "narration" / "cues_sweep" / "sweep.py"))
-DURATION_S = 6.0
+DURATION_S = 5.0
+# At 4 fps, 25 frames are enough for every span to survive rounding, including
+# both one-second reads. Their 100 tick times are still interpolated separately.
+CLIP_FPS = 4
+CLIP_DURATION_S = 6.25
 # macOS's Helvetica cannot load glyphs below about 7.5 pixels per em, and the
 # eleven point tick labels reach that at 55 dpi.
 SMALL_DPI = 60
@@ -94,21 +98,30 @@ def sweep_style_guard():
 
 @pytest.fixture(scope="module")
 def built(tmp_path_factory, sweep_style_guard, style_context):
+    """Encode the compact sweep once, keeping the same 100 pixel crossings."""
     if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
         pytest.skip("the example writes MP4s through ffmpeg, and ffprobe reads them")
     out = tmp_path_factory.mktemp("sweep")
-    with style_context():
-        yield {
-            "a": SWEEP["build"](out / "a.mp4", duration_s=DURATION_S, dpi=SMALL_DPI),
-            "b": SWEEP["build"](out / "b.mp4", duration_s=DURATION_S, dpi=SMALL_DPI),
-            "silent": SWEEP["build"](
-                out / "silent.mp4", duration_s=DURATION_S, dpi=SMALL_DPI, cues=False
-            ),
-        }
+    renders = []
+
+    def capture_render(plan, path, dpi):
+        renders.append((plan, dpi))
+        return SWEEP["_render"](plan, path, dpi)
+
+    with style_context(), pytest.MonkeyPatch.context() as patch:
+        globals_ = SWEEP["build"].__globals__
+        patch.setitem(globals_, "FPS", CLIP_FPS)
+        patch.setitem(globals_, "_render", capture_render)
+        video = SWEEP["build"](
+            out / "cued.mp4", duration_s=CLIP_DURATION_S, dpi=SMALL_DPI
+        )
+    ((plan, dpi),) = renders
+    return plan, video, dpi
 
 
 @pytest.mark.parametrize("mode", [None, "light", "paper"])
 def test_scene_preserves_the_callers_style(mode):
+    """Fails if making a sweep scene overwrites the caller's style."""
     if mode is not None:
         hwostyle.use(mode)
     matplotlib.rcParams["axes.facecolor"] = "#abcdef"
@@ -124,6 +137,8 @@ def test_scene_preserves_the_callers_style(mode):
 
 
 def test_scene_restores_style_if_figure_creation_fails(monkeypatch):
+    """Fails if a figure creation error leaves the sweep style active."""
+
     def fail(**kwargs):
         raise RuntimeError("figure creation failed")
 
@@ -135,6 +150,7 @@ def test_scene_restores_style_if_figure_creation_fails(monkeypatch):
 
 
 def test_silent_audio_writes_pcm_under_a_new_nested_path(tmp_path):
+    """Fails if a new nested output cannot receive the silent PCM track."""
     path = tmp_path / "new output" / "nested" / "track.wav"
     plan = SWEEP["make_plan"](DURATION_S)
     assert SWEEP["_audio"](plan, path, cues=False) == path
@@ -157,22 +173,30 @@ def test_silent_audio_writes_pcm_under_a_new_nested_path(tmp_path):
 
 
 def test_one_audio_and_one_video_stream_of_one_length(built):
-    streams = _streams(built["a"])
+    """Fails if the muxed sweep loses a stream or changes its duration."""
+    _, cued, _ = built
+    streams = _streams(cued)
     kinds = sorted(s["codec_type"] for s in streams)
     assert kinds == ["audio", "video"]
     video = next(s for s in streams if s["codec_type"] == "video")
     frame_s = 1.0 / SWEEP["FPS"]
-    assert float(video["duration"]) == pytest.approx(DURATION_S, abs=frame_s)
-    audio_s = len(_samples(built["a"])) / RATE
+    assert float(video["duration"]) == pytest.approx(CLIP_DURATION_S, abs=frame_s)
+    audio_s = len(_samples(cued)) / RATE
     assert audio_s == pytest.approx(float(video["duration"]), abs=frame_s)
 
 
-def test_two_builds_have_the_same_audio_samples(built):
-    assert _samples(built["a"]).tobytes() == _samples(built["b"]).tobytes()
+def test_two_builds_have_the_same_audio_samples(tmp_path):
+    """Fails if synthesizing the same plan twice changes its audio samples."""
+    plan = SWEEP["make_plan"](DURATION_S)
+    first = SWEEP["_audio"](plan, tmp_path / "first" / "track.wav", cues=True)
+    second = SWEEP["_audio"](plan, tmp_path / "second" / "track.wav", cues=True)
+    with wave.open(str(first), "rb") as a, wave.open(str(second), "rb") as b:
+        assert a.readframes(a.getnframes()) == b.readframes(b.getnframes())
 
 
 def test_one_tick_per_rendered_pixel_read(built):
-    plan = SWEEP["make_plan"](DURATION_S)
+    """Fails if a rendered pixel lacks a matching tick at its crossing."""
+    plan, cued, dpi = built
     flashes = sum(
         round(max(plan.value(k, f"read.{name}") for k in range(plan.n_frames)))
         for name in SWEEP["PIXELS"]
@@ -180,12 +204,12 @@ def test_one_tick_per_rendered_pixel_read(built):
     assert flashes == 100
     events = SWEEP["cue_events"](plan)
     assert len(events.tick_times) == flashes
-    found = _ticks(_samples(built["a"]))
+    found = _ticks(_samples(cued))
     assert len(found) == flashes
     # Each tick lands within one video frame (plus the 1 ms jitter) of its flash.
     lag = found / RATE - np.array(events.tick_times)
     assert np.max(np.abs(lag)) < 1.0 / SWEEP["FPS"] + 0.001
-    scene = SWEEP["Scene"](plan, dpi=80)
+    scene = SWEEP["Scene"](plan, dpi=dpi)
     try:
         for k in range(plan.n_frames):
             scene.draw(k)
@@ -210,8 +234,26 @@ def test_one_tick_per_rendered_pixel_read(built):
         plt.close(scene.fig)
 
 
-def test_the_silent_variant_has_the_same_picture_and_no_ticks(built):
-    assert _video_md5(built["silent"]) == _video_md5(built["a"])
-    silent = _samples(built["silent"])
-    assert len(silent) == len(_samples(built["a"]))
+def test_the_silent_variant_has_the_same_picture_and_no_ticks(
+    built, tmp_path, monkeypatch
+):
+    """Fails if disabling cues changes the picture, length, or retains loud cues."""
+    plan, cued, cued_dpi = built
+
+    def reuse_picture(silent_plan, path, dpi):
+        # Reuse the encoded picture only if the silent build would draw it.
+        assert silent_plan.fps == plan.fps
+        assert list(silent_plan.frames) == list(plan.frames)
+        assert dpi == cued_dpi
+        return cued
+
+    globals_ = SWEEP["build"].__globals__
+    monkeypatch.setitem(globals_, "FPS", plan.fps)
+    monkeypatch.setitem(globals_, "_render", reuse_picture)
+    uncued = SWEEP["build"](
+        tmp_path / "silent.mp4", duration_s=CLIP_DURATION_S, dpi=SMALL_DPI, cues=False
+    )
+    assert _video_md5(uncued) == _video_md5(cued)
+    silent = _samples(uncued)
+    assert len(silent) == len(_samples(cued))
     assert np.max(np.abs(silent)) < 32767 * 10 ** (-40 / 20)
