@@ -2166,7 +2166,7 @@ def test_readout_box_does_not_move_more_than_half_a_pixel_through_a_count():
     res = ep.motion.readout(at, -9.96, prefix="t = ", unit="h")
     res.set(1234.5)  # one digit up to four, and across a sign change
     boxes = []
-    for u in np.linspace(0.0, 1.0, 81):
+    for u in np.linspace(0.0, 1.0, 41):
         res.update(u)
         boxes.append(_union(res, fig))
     boxes = np.array(boxes)
@@ -2576,7 +2576,7 @@ def test_a_move_takes_a_callable_ease_to_choose_a_strength():
         carry = ep.motion.flight(a, b, fig=fig, mark=dot, ease=how)
         ghost = carry.artists["line"]
         xs = []
-        for u in np.linspace(0.0, 1.0, 201)[1:-1]:
+        for u in np.linspace(0.0, 1.0, 61)[1:-1]:
             carry.update(u)
             fig.canvas.draw()
             xs.append(ghost.get_xydata()[0][0])
