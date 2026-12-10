@@ -13,40 +13,30 @@ SPEC.loader.exec_module(SUMMARY)
 
 
 @pytest.mark.parametrize(
-    ("wall", "seconds", "budget", "skip", "options", "expected"),
+    ("skip", "options", "expected", "skipped"),
     [
-        (2, 2, 0, "", [], 0),
-        (2, 2, 2, "", [], 0),
-        (2, 2, 1, "", [], 1),
-        # The budget reads the suite's wall time, not the summed test time.
-        (1, 2, 1.5, "", [], 0),
-        (2, 1, 1.5, "", [], 1),
-        (2, 2, 0, "<skipped />", [], 1),
-        (2, 2, 0, "<skipped />", ["--allow-skips"], 0),
-        (2, 2, 0, '<skipped type="pytest.xfail" />', [], 0),
+        ("", [], 0, 0),
+        ("<skipped />", [], 1, 1),
+        ("<skipped />", ["--allow-skips"], 0, 1),
+        ('<skipped type="pytest.xfail" />', [], 0, 0),
     ],
 )
-def test_summary_budget_and_skip_policy(
-    tmp_path, monkeypatch, capsys, wall, seconds, budget, skip, options, expected
+def test_summary_skip_policy(
+    tmp_path, monkeypatch, capsys, skip, options, expected, skipped
 ):
     junit = tmp_path / "junit.xml"
     junit.write_text(
-        f'<testsuites><testsuite time="{wall}">'
+        '<testsuites><testsuite time="2">'
         '<testcase classname="example" name="test_one" '
-        f'time="{seconds}">{skip}</testcase></testsuite></testsuites>'
+        f'time="1">{skip}</testcase></testsuite></testsuites>'
     )
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        [str(SCRIPT), str(junit), "--budget-seconds", str(budget), *options],
-    )
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(junit), *options])
     assert SUMMARY.main() == expected
     output = capsys.readouterr().out
-    assert "tests: 1" in output
-    assert "example::test_one" in output
-    assert f"wall time: {wall:.1f} s" in output
-    assert f"summed test time: {seconds:.1f} s" in output
+    assert f"tests: 1, skipped: {skipped}" in output
+    assert "cold wall time: 2.0 s (reported only, never gated)" in output
+    assert "| `example::test_one` | 1.00 |" in output
 
 
 def test_summary_appends_to_step_summary(tmp_path, monkeypatch):

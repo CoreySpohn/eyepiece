@@ -80,7 +80,8 @@ def _background(fig, ax):
 
 
 def _rgb(pixels, background):
-    rgba = pixels.astype(float) / 255  # precision-ok: normalize host Agg RGBA bytes
+    rgba = pixels.astype(float)  # precision-ok: PREC-3 normalize host Agg RGBA bytes
+    rgba = rgba / 255
     return rgba[..., :3] * rgba[..., 3:] + background * (1 - rgba[..., 3:])
 
 
