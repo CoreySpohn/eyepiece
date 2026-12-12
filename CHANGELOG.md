@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/CoreySpohn/eyepiece/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **eyepiece:** PREC-3 waivers and the ci_summary test for the new CLI ([5a7bf73](https://github.com/CoreySpohn/eyepiece/commit/5a7bf73989900488014c6730cf630e203389dfcc))
+* **render:** label scrubber stops with the value on the shown frame ([4b7d148](https://github.com/CoreySpohn/eyepiece/commit/4b7d148b387ff5da9664e2bc745f9e6f1230113f))
+
 ## [1.0.0](https://github.com/CoreySpohn/eyepiece/compare/v0.17.0...v1.0.0) (2026-11-27)
 
 
