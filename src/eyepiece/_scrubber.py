@@ -46,7 +46,9 @@ var lines=document.querySelectorAll(".transcript li");
 d.strip[d.start]=img.src;
 function show(i){
 img.src=d.strip[i];
+img.alt=d.labels[i];
 out.textContent=d.labels[i];
+knob.setAttribute("aria-valuetext",d.labels[i]);
 for(var j=0;j<lines.length;j++){
 lines[j].className=(j===d.lines[i])?"active":"";
 }
@@ -94,7 +96,9 @@ def to_scrubber(
     The page needs no network and no other file: the frames are base64 data
     URIs in one script block, one image is swapped by a range input whose
     steps are the samples (by index, ``0`` to ``len(samples) - 1``), and the
-    knob's name, `unit` and the sample's value are shown beside the slider.
+    knob's name, `unit` and the knob's value on the frame shown (not the
+    requested sample, which may fall between frames) are shown beside the
+    slider and kept in the image alt text and the slider's aria-valuetext.
     The left and right arrow keys step one sample while the slider has
     focus. The image visible before any script runs is the sample nearest
     the clip's last frame (its rest state), so a reader with scripts blocked
@@ -158,7 +162,7 @@ def to_scrubber(
     uris = [_data_uri(images[k], format) for k in frames]
     chapters = _chapters(plan, frames)
     transcript, active = _transcript(plan, frames)
-    labels = [_label(knob, s, unit) for s in samples]
+    labels = [_label(knob, values[k], unit) for k in frames]
     page = _page(
         title if title is not None else knob,
         f"{knob} ({unit})" if unit else knob,
@@ -320,7 +324,8 @@ def _page(title, slider, uris, start, labels, chapters, transcript, active):
         f'<img id="frame" alt="{esc(labels[start])}" src="{uris[start]}">',
         '<div class="knob">',
         f'<input id="knob" type="range" min="0" max="{len(uris) - 1}" step="1" '
-        f'value="{start}" aria-label="{esc(slider)}">',
+        f'value="{start}" aria-label="{esc(slider)}" '
+        f'aria-valuetext="{esc(labels[start])}">',
         f'<output id="value">{esc(labels[start])}</output>',
         "</div>",
     ]

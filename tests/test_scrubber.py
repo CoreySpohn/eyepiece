@@ -150,6 +150,14 @@ def test_one_labelled_range_input_steps_over_the_samples():
     assert "A page title" not in tag
     assert 'type="range"' in tag
     assert 'min="0"' in tag and 'max="2"' in tag and 'step="1"' in tag
+    # Labels name the value on the frame shown, not the request: 0.5 lands on 2/3.
+    off_grid = scrub(silent_plan(), samples=(0.0, 0.5, 1.0), unit="m")
+    labels = page_data(off_grid)["labels"]
+    assert labels == ["u = 0 m", "u = 0.6667 m", "u = 1 m"]
+    start = re.findall(r"<input[^>]*>", off_grid)[0]
+    assert f'aria-valuetext="{labels[2]}"' in start
+    assert f'alt="{labels[2]}"' in off_grid
+    assert "img.alt=d.labels[i]" in off_grid and "aria-valuetext" in off_grid
 
 
 def test_one_embedded_frame_per_sample_at_the_figure_size():
