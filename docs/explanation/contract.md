@@ -10,10 +10,9 @@ states the arguments.
 eyepiece has two ways to draw. The ax-first primitives in `eyepiece.plot`
 (`imshow_log`, `compare_row`, `sky_fan`, and the rest) take arrays and draw
 them in one call. Prepared views, in `eyepiece.prepared`, write a scene down
-as data once, and the renderers in `eyepiece.mpl` and `eyepiece.manim` draw
-that data as a Matplotlib figure or as native Manim objects. Most of this page
-applies to both; the {ref}`prepared-contract` section states the rules
-specific to the second path.
+as data once. `eyepiece.mpl` draws that data as a Matplotlib figure or
+movie. Most of this page applies to both approaches. The
+{ref}`prepared-contract` section covers the rules specific to prepared views.
 
 ## Arrays in, plain floats for scalars
 
@@ -90,11 +89,9 @@ tuple is empty for every primitive that creates none. A dial drawn by
 `ep.plot.phasor(at=...)` is different: there the inset is the axes the phasor draws
 on, so it is the result's `.ax`.
 
-The prepared renderers return their own result types, described under
-{ref}`prepared-contract`: `eyepiece.mpl.render` returns an `MplResult`,
-`eyepiece.mpl.animate` an `eyepiece.render.Animation`, `eyepiece.manim.render` a
-`ManimResult`, and `eyepiece.manim.animate` a `ManimClip`. A preparation
-function returns a record or a `Sequence`, not a figure.
+For prepared views, `eyepiece.mpl.render` returns an `MplResult` and
+`eyepiece.mpl.animate` returns an `eyepiece.render.Animation`. A preparation
+function returns a record or a `Sequence`. See {ref}`prepared-contract`.
 
 ### The artist vocabulary
 
@@ -419,7 +416,7 @@ module globals when a mode is activated, so a reference captured at import
 time silently freezes whichever mode happened to be active then. Nothing in
 eyepiece holds such a reference.
 
-The prepared renderers resolve style at an explicit moment instead of at
+The prepared renderer resolves style at an explicit moment instead of at
 each draw. `eyepiece.style.snapshot_profile()` copies the current palette,
 colormap tables, text settings, and reference color into a read-only
 `RenderProfile`, and a rendered result keeps that profile for every later
@@ -627,14 +624,10 @@ before anything is drawn.
 
 ### Return types and named parts
 
-A renderer's result exposes what it drew by the element IDs of the records.
-`MplResult.parts` maps each ID to its Matplotlib artist, and
-`ManimResult.parts` maps each ID to its mobject. Derived parts take suffixed
-keys: `"<image id>/colorbar"` in both renderers, `"<points id>/xerr"` and
-`"<points id>/yerr"` for error bars in both, and `"<view id>/frame"` and
-`"<view id>/axes"` in the Manim renderer only, since only there are the axes
-box and the axis decoration separate objects. An element ID that collides
-with a derived key is rejected before drawing.
+`MplResult.parts` maps each element ID to its Matplotlib artist. Derived
+parts use the keys `"<image id>/colorbar"` for the colorbar and
+`"<points id>/xerr"` and `"<points id>/yerr"` for error bars. The renderer
+rejects an element ID that collides with a derived key before drawing.
 
 A `source_id` is not an element ID. It names the scientific source a mark
 belongs to, so many independently addressable marks can share one source's
@@ -646,19 +639,12 @@ invalid update leaves the output exactly as it was. Adding or removing an
 element, or changing a shape, scale, axis specification, point count, or
 source, needs a new render.
 
-### Ownership is renderer specific
+### Customizing prepared artists
 
-The two renderers share the records, the display mapping, the schedule, and
-the topology rules, and nothing else. Each returns objects native to its own
-toolkit, and the consumer customizes them there: through the Matplotlib
-artists in `MplResult.parts`, or through the mobjects in `ManimResult.parts`.
-There are no routed keyword dictionaries on the prepared renderers and no
-shared abstraction over artists and mobjects. Exact figure dimensions,
-slide placement, camera motion, and reveal order stay with the consumer.
-
-Updates never change what the consumer owns. A Matplotlib update never
-changes an artist's visibility, and a Manim update never sets a part's
-opacity, so a part the consumer hid stays hidden until the consumer shows it.
+Customize the Matplotlib artists in `MplResult.parts` directly. The prepared
+renderer takes no routed keyword dictionaries. The consumer controls figure
+dimensions, placement, camera motion, and reveal order. Updates preserve
+artist visibility, so a hidden part stays hidden until the consumer shows it.
 
 ### Cast and profile are explicit
 
@@ -669,18 +655,8 @@ read-only snapshot of the style, taken when `snapshot_profile` is called and
 never changed afterwards. When either is omitted, the renderer builds it once
 at render time and keeps it for every update: a cast from the tree's source
 IDs in encounter order, and a profile sized for a paper figure from the
-Matplotlib rc settings in `eyepiece.mpl`, or with 24 pt text and 1.5 pt
-strokes in `eyepiece.manim`. A document with more than one figure declares
-its cast once and passes it everywhere.
-
-### Direct model binding stays in the consumer
-
-A consumer that animates native Manim geometry straight from a scientific
-model, evaluating the model at each playback time, writes that binding in its
-own script or in the library that owns the model. It needs no import from
-eyepiece or from any viz module, and eyepiece does not inspect model objects
-to support it. The restriction that updates compute no science applies to the
-prepared renderers, not to that explicit consumer code.
+Matplotlib rc settings. A document with more than one figure declares its
+cast once and passes it everywhere.
 
 ## What earns a place in this library
 

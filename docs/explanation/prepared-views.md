@@ -16,22 +16,19 @@ A prepared view is a scene written down as plain data: frozen records that
 carry borrowed NumPy arrays, units, labels, display scales, and stable
 element IDs, and nothing else. A simulation library prepares one once, from
 its own objects, and every output then reads the same record: a paper still,
-a strip of selected epochs, a Matplotlib movie, and a native Manim clip for a
-talk. None of those outputs recomputes the science, so they cannot disagree
-about it.
+a strip of selected epochs, or a Matplotlib movie. None of those outputs
+recomputes the science.
 
-The layer has four parts, each in its own namespace.
+The layer has three parts, each in its own namespace.
 
 | Namespace | What it holds | What it imports |
 |---|---|---|
 | `eyepiece.prepared` | The records, the display mapping, and `Sequence` | The standard library and NumPy only |
 | `eyepiece.style` | `SourceCast`, `RenderProfile`, and `snapshot_profile` | hwostyle and Matplotlib |
 | `eyepiece.mpl` | `render` and `animate` for Matplotlib | Matplotlib |
-| `eyepiece.manim` | `render` and `animate` for Manim Community | Manim, through the `[manim]` extra |
 
-Importing `eyepiece.prepared` loads neither renderer, so a library can build
-records in its base install. The renderers are documented here and on the
-{doc}`Manim page <rendering-in-manim>`; the {doc}`prepared gallery <../gallery/prepared>`
+Importing `eyepiece.prepared` leaves Matplotlib unloaded, so a library can
+build records in its base install. The {doc}`prepared gallery <../gallery/prepared>`
 shows a still, a strip, and a movie from one preparation.
 
 ```{code-cell} python
@@ -179,7 +176,8 @@ be finite and strictly increasing, and they are never sorted for the caller.
 Only instantaneous samples are supported: `sample_kind` other than
 `"instantaneous"`, such as exposure-integrated frames, raises.
 
-`Sequence.at(t)` is left sample-and-hold. It shows sample `i` on
+`Sequence.at(t)` returns a `Sample` with the requested time, acquisition time,
+index, and view. It uses left sample-and-hold, showing sample `i` on
 `[t_i, t_(i+1))`, the final sample from the final timestamp on, and clamps
 requests outside the sampled range. A request within a relative `1e-9` below
 a sample time counts as that sample time, so a time recovered through a unit
@@ -214,7 +212,7 @@ at least two for a sequence that changes, evenly spaced from the first sample
 through the last with both ends included. The encoded duration is `N / fps`,
 and the final sample is always on screen for at least one output frame. A
 product within float noise of a whole number counts as that number, so
-`run_time = 7 / 25` at 25 fps gives seven frames. Both renderers play from
+`run_time = 7 / 25` at 25 fps gives seven frames. `ep.mpl.animate` uses
 this schedule.
 
 ```{code-cell} python
@@ -268,11 +266,9 @@ snapshot a particular mode. A profile never changes after construction, so
 switching modes cannot recolor a result that already exists, and two profiles
 taken in two modes can render the same view for a paper and for a talk.
 
-The renderers differ in one default. Without a `profile`, `eyepiece.mpl`
-snapshots with the Matplotlib rc sizes (`font.size` and `lines.linewidth`),
-sized for a paper figure, while `eyepiece.manim` uses the `snapshot_profile`
-defaults of 24 pt text and 1.5 pt strokes, sized for a slide. Either way the
-result keeps its profile for every later update.
+Without a `profile`, `eyepiece.mpl` takes a snapshot with the Matplotlib rc
+sizes (`font.size` and `lines.linewidth`). The result keeps its profile for
+every later update.
 
 Region and reference-line colors come from the profile's reference role,
 which is the only role currently supported; any other `role` raises. Paths
@@ -363,7 +359,7 @@ the weights themselves still owes them a quantitative axis.
 print(ep.prepared.weight_opacity([0.2, 1.0, 0.5]), ep.prepared.weight_opacity([3.0]))
 ```
 
-A few drawing rules hold in both renderers:
+The renderer follows these drawing rules.
 
 - A row of `xy` with any nonfinite component is a gap. A path breaks there,
   and a point and its error bars are hidden, while the handle keeps one entry
@@ -421,19 +417,12 @@ animation.
 
 ## Where each piece lives
 
-The records hold no simulation objects, Matplotlib artists, or Manim
-mobjects, and a renderer never receives one. The division of work follows
-from that.
+The records hold no simulation objects or Matplotlib artists.
 
 - A simulation library's preparation functions own extraction, units,
   coordinate conventions, scientific floors, masks, and traces. They return
   records or sequences, import only `eyepiece.prepared`, and run once.
-- Eyepiece owns the records, the display mapping, and the renderers, and
+- Eyepiece owns the records, the display mapping, and the renderer, and
   computes no science during rendering or updates.
 - A consumer script owns the story: which preparations to combine, the cast,
   the profile, layout, and, for a talk, the slides.
-
-A consumer that wants to drive native Manim geometry straight from a
-scientific model, evaluating it at each playback time, does so in its own
-code and needs no viz import; the {doc}`Manim page <rendering-in-manim>` shows that
-recipe beside the prepared renderer.

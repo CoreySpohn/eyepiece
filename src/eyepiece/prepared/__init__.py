@@ -1,7 +1,7 @@
 """Pure numerical prepared-view records.
 
 Library viz modules (physicaloptix, orbix, ...) build these records once
-from scientific data; ``eyepiece.mpl`` and ``eyepiece.manim`` render them.
+from scientific data. ``eyepiece.mpl`` renders them.
 This package imports only the standard library and NumPy, so importing it
 never loads matplotlib or a simulation library.
 """

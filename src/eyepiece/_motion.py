@@ -134,8 +134,6 @@ def ease(u, kind=DEFAULT_EASE, strength=None):
     inflection 10 rescaled to fix both ends: it passes through 0.5 at the
     midpoint, dwells longer near both ends than ``smoothstep`` (slope about
     0.067 there) and is steeper in the middle (slope about 2.5 against 1.5).
-    Bound with `functools.partial` to a kind, it is a valid Manim
-    ``rate_func``.
 
     ``"back_out"`` overshoots 1 and then settles back onto it, and
     ``"running_start"`` first pulls back below 0 and then goes,

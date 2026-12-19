@@ -1,6 +1,5 @@
 """Headless backend, a style state that cannot leak, and shared sequences."""
 
-import importlib
 import importlib.util
 import os
 from contextlib import contextmanager
@@ -67,46 +66,6 @@ def draw_notebook_figures(monkeypatch):
             plt.figure(number).canvas.draw()
 
     monkeypatch.setattr(plt, "show", show)
-
-
-@pytest.fixture
-def media_in_tmp(tmp_path):
-    """Keep Manim's text-layout cache out of the working directory."""
-    manim = importlib.import_module("manim")
-    with manim.tempconfig({"media_dir": str(tmp_path / "media")}):
-        yield
-
-
-# Both CI test tiers set EYEPIECE_REQUIRE_MANIM=1. There, the Manim tests may
-# not skip: Manim must import at session start, and any skipped Manim test
-# fails the session. In local runs without it, those tests skip through
-# `pytest.importorskip("manim")` when the presentation packages are absent.
-_REQUIRE_MANIM = os.environ.get("EYEPIECE_REQUIRE_MANIM") == "1"
-_MANIM_SKIPS = []
-
-
-def pytest_configure(config):
-    if _REQUIRE_MANIM:
-        importlib.import_module("manim")
-
-
-def _record_manim_skip(report):
-    if _REQUIRE_MANIM and report.skipped and "test_manim_" in report.nodeid:
-        _MANIM_SKIPS.append(report.nodeid)
-
-
-def pytest_collectreport(report):
-    _record_manim_skip(report)
-
-
-def pytest_runtest_logreport(report):
-    _record_manim_skip(report)
-
-
-def pytest_sessionfinish(session, exitstatus):
-    if _MANIM_SKIPS:
-        print(f"\nEYEPIECE_REQUIRE_MANIM=1 but Manim tests skipped: {_MANIM_SKIPS}")
-        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 _STYLE_STATE = (

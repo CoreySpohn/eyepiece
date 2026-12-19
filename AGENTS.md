@@ -22,7 +22,7 @@ the same objects lazily through the package lookup mechanism.
 | `ep.narration` | Speech, captions including `caption_line`, chapters, and cue sounds |
 | `ep.motifs` | Recurring styles |
 | `ep.prepared` | Scene records and replayable sequences |
-| `ep.mpl`, `ep.manim` | Prepared renderers |
+| `ep.mpl` | Prepared Matplotlib renderer |
 
 The root exports only `Timeline`, `Plan`, `Tempo`, `PlotResult`, `MosaicResult`,
 `MotionContract`, `animate`, `record`, `save_fig`, and `__version__` through

@@ -258,7 +258,7 @@ def render(view, *, ax=None, axes=None, cast=None, profile=None):
             stroke_width_pt=matplotlib.rcParams["lines.linewidth"],
         )
     cast = default_cast(view) if cast is None else cast
-    styles = resolve_styles(view, cast, profile, renderer="Matplotlib")
+    styles = resolve_styles(view, cast, profile)
     rgbas = {
         leaf.id: map_rgba(
             leaf.data, valid=leaf.valid, scale=leaf.scale, profile=profile
@@ -294,7 +294,6 @@ def animate(sequence, *, run_time, fps=30, ax=None, axes=None, cast=None, profil
 
     `eyepiece.animate` takes a figure and a draw callable instead of a
     sequence; this function builds both from the sequence and calls it.
-    `eyepiece.manim.animate` plays the same sequence in Manim.
 
     Output frames follow `sequence.schedule(run_time=run_time, fps=fps)`:
     `ceil(run_time * fps)` physical times spanning the first through the

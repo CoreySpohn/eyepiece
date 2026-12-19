@@ -182,6 +182,3 @@ movie = ep.mpl.animate(
 print("frames:", movie.n_frames)
 HTML(movie.jshtml(dpi=100))
 ```
-
-The same sequence plays in a talk through `eyepiece.manim.animate`, with the
-same cast and a talk profile; see {doc}`../explanation/rendering-in-manim`.

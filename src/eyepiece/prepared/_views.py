@@ -3,11 +3,10 @@
 A prepared view is a frozen dataclass tree -- `ImageView`, `CurveView`,
 `TrackView`, and `PanelGroup`, decorated with typed `Mark` overlays (`Path`,
 `Points`, `Region`, `ReferenceLine`, `Label`) -- carrying only borrowed
-numeric arrays and plain metadata. Nothing here is a matplotlib artist or a
-Manim mobject; renderers (``eyepiece.mpl``, ``eyepiece.manim``) turn a tree
-into one. Building a tree validates it once, naming the offending element's
-`id` in every error, so a renderer can trust the shapes and bounds it is
-handed instead of re-checking them.
+numeric arrays and plain metadata. ``eyepiece.mpl`` turns the tree into
+Matplotlib artists. Building a tree validates it once. Each error names the
+offending element's `id`, and the renderer can trust the shapes and bounds
+it receives.
 
 Every element -- a view or a mark -- carries a globally unique `id` within
 its own tree. `find_element` and `replace_elements` look up and edit trees
@@ -89,7 +88,7 @@ def _check_xy(value, owner_id, field_name):
     """Validate a (P, 2) coordinate array, returning it as an ndarray.
 
     A row with any nonfinite component (NaN or inf) is accepted as a
-    missing-data gap, never as a coordinate: renderers hide it, and
+    missing-data gap, never as a coordinate: the renderer hides it, and
     anything that derives bounds from coordinates skips it.
     """
     arr = np.asarray(value)
@@ -342,7 +341,7 @@ class Points:
     Attributes:
         id: Element id, unique within the tree.
         xy: Coordinates shaped (P, 2). A row with a nonfinite component
-            is a missing point (a gap), hidden by renderers.
+            is a missing point (a gap), hidden by the renderer.
         source_id: Optional identity of the scientific source this point
             set belongs to, distinct from `id`.
         xerr: Optional nonnegative x error shaped (P,); nonfinite only on

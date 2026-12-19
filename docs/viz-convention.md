@@ -16,7 +16,7 @@ plotting framework two releases later.
 
 eyepiece owns generic mechanisms over arrays: norms and colormaps, panel
 grids, colorbar geometry, extents and labels, animation, styled saving, the
-prepared-view records with their display mapping and renderers, and the
+prepared-view records with their display mapping and renderer, and the
 {doc}`return contract <explanation/contract>` that ties them together. Your library
 owns knowledge of its own types: which attribute holds the array, what units
 it is in, how a chromatic field is laid out, what a sensible default view of
@@ -77,23 +77,6 @@ CODE = "import sys; sys.modules['eyepiece'] = None; import mylib"
 
 def test_library_imports_without_eyepiece():
     subprocess.run([sys.executable, "-c", CODE], check=True)
-```
-
-A library with preparation functions adds the matching check one layer up:
-with Manim and Manim Slides blocked, importing the viz package and running a
-preparation still works, because nothing on that path imports a renderer
-interface.
-
-```python
-PREPARE = (
-    "import sys; sys.modules['manim'] = None; "
-    "sys.modules['manim_slides'] = None; "
-    "import mylib.viz as viz; viz.prepare_psf_cube"
-)
-
-
-def test_preparation_imports_without_manim():
-    subprocess.run([sys.executable, "-c", PREPARE], check=True)
 ```
 
 **No top-level re-exports.** Do not surface `mylib.plot_thing` from the
@@ -202,22 +185,20 @@ artists without re-deriving the transform. Animations build on
 the figure size it declares, because the frame-grab path offers no
 tight-bounding-box rescue. A plot family that has a preparation function
 needs no updater of its own: its frames are prepared once, and the prepared
-renderers update from those frames without reaching back into the
+renderer updates from those frames without reaching back into the
 transform.
 
 ## Preparation functions
 
-A plot family that needs more than one output, a paper still, a strip of
-epochs, a movie, and a talk, is split in two: a preparation function that
-turns your types into {doc}`prepared views <explanation/prepared-views>`, and rendering
-that eyepiece does. The preparation is where your library's knowledge lives,
-and it runs once for every output.
+For a plot family with several outputs, such as a paper still, a strip of
+epochs, and a movie, write a preparation function that turns your types
+into {doc}`prepared views <explanation/prepared-views>`. Run it once and let
+eyepiece render each output from those records.
 
 **A pure module.** Put the preparation functions in their own module, for
 example `mylib/viz/_prepare.py`, importing only NumPy, your own library, and
 `eyepiece.prepared`. That module never imports Matplotlib, `eyepiece.mpl`,
-`eyepiece.manim`, or a style library, so preparing a scene costs neither a
-renderer nor a style.
+or a style library.
 
 ```python
 # mylib/viz/_prepare.py
@@ -277,15 +258,7 @@ are documented output and change only with a breaking release.
 
 **Conveniences compose, they do not duplicate.** A `plot_*` or `animate_*`
 convenience calls the preparation and then `eyepiece.mpl.render` or
-`eyepiece.mpl.animate`, and holds no second copy of the extraction. Your
-library never imports `eyepiece.manim`: native playback belongs to the
-consumer, who renders your prepared output with it directly.
-
-**Direct model binding is not a viz function.** A talk that evaluates your
-model at each playback time and moves native Manim geometry with the result
-writes that binding in the consumer script, where it needs no import from
-your viz module or from eyepiece. If such a binding becomes common, it
-belongs to your library as a model-specific adapter, not to eyepiece.
+`eyepiece.mpl.animate`, and holds no second copy of the extraction.
 
 ## The firewall
 
@@ -327,7 +300,7 @@ every panel and every later figure of that document. Build it once and pass
 it down. Rebuilding a registry per figure is how panel three ends up
 disagreeing with panel one.
 
-The prepared renderers take the same declaration as an
+The prepared renderer takes the same declaration as an
 `eyepiece.style.SourceCast`, which assigns slots and markers by the same rule
 from the same ordered names, with the color resolved from whichever
 `RenderProfile` a render uses. Build both from one module-level list, and a
@@ -425,8 +398,7 @@ Start every example page with the same preamble: activate the style mode,
 import the plotting module, and declare the document's cast. Consistency
 across pages is most of the benefit. Each public preparation function gets an
 executed example that renders its output with `eyepiece.mpl`, from synthetic
-data built on the page. Manim output is shown as code rather than executed,
-since rendering it needs system libraries a documentation builder lacks.
+data built on the page.
 
 Author new pages as MyST markdown rather than notebooks. With `.md` mapped
 to `myst-nb`, a page with `{code-cell}` blocks executes at build exactly as

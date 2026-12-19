@@ -5,8 +5,8 @@ Use ``import eyepiece as ep`` and call through a task namespace:
 ``motion`` for moves and attention, ``style`` for appearance, ``render``
 for recording and output, ``testing`` for clip and frame checks, and
 ``narration`` for speech and captions. The existing ``motifs`` namespace
-holds recurring styles, ``prepared`` holds scene records, and ``mpl`` and
-``manim`` render prepared views. Implementation submodules remain internal.
+holds recurring styles, ``prepared`` holds scene records, and ``mpl`` renders
+prepared views. Implementation submodules remain internal.
 
 The root keeps ten stable shortcuts: ``Timeline``, ``Plan``, ``Tempo``,
 ``PlotResult``, ``MosaicResult``, ``MotionContract``, ``animate``, ``record``,
@@ -63,7 +63,6 @@ _NAMESPACES = (
     "motifs",
     "prepared",
     "mpl",
-    "manim",
 )
 
 # name -> (submodule, attribute). __version__ is bound eagerly above (cheap,

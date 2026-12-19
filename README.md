@@ -35,8 +35,7 @@ For a scene that has to appear more than once, eyepiece also offers prepared
 views: plain records of images, curves, tracks, and their marks, carrying
 borrowed arrays, units, masks, display scales, and stable IDs. A simulation
 library prepares a scene once, and the same records render as a paper still
-or a movie through `eyepiece.mpl`, and as native Manim objects for a talk
-through `eyepiece.manim`, without recomputing any science.
+or a movie through `eyepiece.mpl` without recomputing any science.
 
 Figure style (color, colormaps, and mode) is resolved through
 [hwostyle](https://github.com/HabitableWorldsObservatory/hwostyle) at call
@@ -68,7 +67,7 @@ for example `ep.plot.imshow_log(...)` or `ep.motion.indicate(...)`.
 | `ep.render` | Recording, files, render workers, and provenance |
 | `ep.testing` | Clip, timing, readability, and frame checks |
 | `ep.narration` | Speech, captions, chapters, and cue sounds |
-| `ep.motifs`, `ep.prepared`, `ep.mpl`, `ep.manim` | Recurring styles, scene records, and prepared renderers |
+| `ep.motifs`, `ep.prepared`, `ep.mpl` | Recurring styles, scene records, and Matplotlib rendering |
 
 The root keeps ten stable shortcuts: `Timeline`, `Plan`, `Tempo`,
 `PlotResult`, `MosaicResult`, `MotionContract`, `animate`, `record`,
@@ -206,9 +205,6 @@ contact sheet at the cues and events that matter.
   `snapshot_profile`, which captures the active hwostyle appearance as a
   read-only `RenderProfile`.
 - **`eyepiece.mpl`.** `ep.mpl.render` and `ep.mpl.animate` for Matplotlib stills and movies.
-- **`eyepiece.manim`.** `ep.manim.render` and `ep.manim.animate` for native Manim Community
-  objects, usable in a Manim scene or a Manim Slides deck, with `Units` for
-  point sizes and `ensure_font` for Pango fonts.
 
 ## Usage
 
@@ -321,23 +317,6 @@ movie = ep.mpl.animate(sequence, run_time=8, fps=30, cast=cast)
 movie.save("run.mp4")
 ```
 
-The same sequence plays in a talk through Manim:
-
-```python
-import manim
-from matplotlib.colors import to_hex
-
-import eyepiece as ep
-
-profile = ep.style.snapshot_profile()
-clip = ep.manim.animate(sequence, cast=cast, profile=profile)
-# Inside a Manim Scene or Slide; the background follows the profile so its
-# text stays readable.
-self.camera.background_color = manim.ManimColor(to_hex(profile.background_color))
-self.add(clip.mobject)
-self.play(clip.playback(run_time=8))
-```
-
 `rail` draws a miniature optical-train diagram from a plain element list, so
 a physics panel can sit beside a reminder of which plane it shows:
 
@@ -369,15 +348,6 @@ pip install eyepiece
 
 mp4 export needs ffmpeg; `pip install "eyepiece[video]"` adds the
 `imageio-ffmpeg` package, which ships a binary, if none is on PATH.
-
-The Manim renderer is optional too. `[manim]` adds Manim Community, and
-`[slides]` adds Manim Slides beside it; Manim needs system Cairo, Pango,
-pkg-config, and ffmpeg:
-
-```bash
-pip install "eyepiece[manim]"
-pip install "eyepiece[slides]"
-```
 
 Speech synthesis for narrated clips is the `[narration]` extra (Kokoro and
 soundfile). Kokoro pulls in torch and supports Python 3.10 to 3.12, so run

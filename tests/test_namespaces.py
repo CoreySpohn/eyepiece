@@ -53,7 +53,7 @@ import sys
 module = importlib.import_module('eyepiece.{namespace}')
 assert module.__all__
 assert set(module.__all__) <= set(dir(module))
-heavy = ('matplotlib', 'kokoro', 'torch', 'manim', 'hwoutils')
+heavy = ('matplotlib', 'kokoro', 'torch', 'hwoutils')
 assert not [name for name in sys.modules if name.split('.')[0] in heavy]
 """
     _run(code)
@@ -404,7 +404,6 @@ TASK_MODULES = {
     "motifs",
     "prepared",
     "mpl",
-    "manim",
 }
 
 

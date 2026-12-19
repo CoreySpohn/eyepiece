@@ -1,11 +1,6 @@
-"""Renderer-neutral helpers shared by `eyepiece.mpl` and `eyepiece.manim`.
+"""Resolve appearance and validate topology for `eyepiece.mpl`.
 
-Both prepared-view renderers walk the same tree, resolve the same
-appearance from a `SourceCast` and a `RenderProfile`, treat nonfinite
-coordinates as the same gaps, and bind a result to the same topology
-signature, so a view accepted by one renderer's `update` is accepted by the
-other's. Everything here is plain NumPy and standard library: no artist, no
-mobject. Private: not part of the public API.
+These helpers work on prepared records before any artists change.
 """
 
 import numpy as np
@@ -89,26 +84,22 @@ def _source_marker(mark, cast):
     return "o" if mark.source_id is None else cast.marker(mark.source_id)
 
 
-def _role_color(mark, profile, renderer):
+def _role_color(mark, profile):
     if mark.role not in _SUPPORTED_ROLES:
         raise ValueError(
-            f"{mark.id}: role {mark.role!r} is not supported by the {renderer} "
+            f"{mark.id}: role {mark.role!r} is not supported by the Matplotlib "
             f"renderer; use one of {_SUPPORTED_ROLES}"
         )
     return profile.reference_color
 
 
-def resolve_styles(view, cast, profile, *, renderer, leaf_parts=()):
+def resolve_styles(view, cast, profile):
     """Resolve every element's appearance, raising before anything is drawn.
 
     Args:
         view: The prepared view tree.
         cast: `SourceCast` for source colors and markers.
         profile: `RenderProfile` for colors and colormap tables.
-        renderer: Renderer name used in error messages.
-        leaf_parts: Extra derived-part suffixes the renderer adds to every
-            leaf view (e.g. `("axes",)` gives `"<view id>/axes"`), checked
-            for collisions with element IDs like the built-in ones.
 
     Returns:
         A dict mapping element ID to its style dict (`color`, and `marker`
@@ -123,15 +114,13 @@ def resolve_styles(view, cast, profile, *, renderer, leaf_parts=()):
     styles = {}
     for element in iter_elements(view):
         derived = ()
-        if isinstance(element, LEAF_TYPES):
-            derived = tuple(f"{element.id}/{suffix}" for suffix in leaf_parts)
         if isinstance(element, ImageView):
             role = element.scale.cmap_role
             if role not in profile.colormaps:
                 raise ValueError(
                     f"{element.id}: colormap role {role!r} is not in the render profile"
                 )
-            derived = (*derived, f"{element.id}/colorbar")
+            derived = (f"{element.id}/colorbar",)
         elif isinstance(element, (Path, Points)):
             styles[element.id] = {
                 "color": _source_color(element, cast, profile),
@@ -144,7 +133,7 @@ def resolve_styles(view, cast, profile, *, renderer, leaf_parts=()):
                     if getattr(element, name) is not None
                 )
         elif isinstance(element, (Region, ReferenceLine)):
-            styles[element.id] = {"color": _role_color(element, profile, renderer)}
+            styles[element.id] = {"color": _role_color(element, profile)}
         elif isinstance(element, PanelGroup) and not element.views:
             raise ValueError(f"{element.id}: panel group has no views to draw")
         for key in derived:

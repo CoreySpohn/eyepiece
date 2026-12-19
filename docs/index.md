@@ -26,9 +26,7 @@ The same arrays can also be written down once as a prepared view: plain
 records of images, curves, tracks, and their marks, with units, masks,
 display scales, and stable IDs. The {doc}`prepared views <explanation/prepared-views>`
 guide renders one preparation as a paper still, a strip of epochs, and a
-Matplotlib movie through `eyepiece.mpl`, and
-{doc}`Rendering in Manim <explanation/rendering-in-manim>` plays the same preparation as native Manim objects in a talk through
-`eyepiece.manim`.
+Matplotlib movie through `eyepiece.mpl`.
 
 Because the same behavior holds for every function, the rules are worth
 reading once rather than rediscovering per call. The
@@ -49,15 +47,6 @@ The base install pulls in matplotlib, NumPy, and
 [hwostyle](https://github.com/HabitableWorldsObservatory/hwostyle), which
 supplies the colormaps, palettes, and savefig policy that primitives read at
 call time.
-
-```bash
-pip install "eyepiece[manim]"
-pip install "eyepiece[slides]"
-```
-
-The `[manim]` extra adds Manim Community for `eyepiece.manim`, and
-`[slides]` adds Manim Slides beside it. Manim needs system Cairo, Pango,
-pkg-config, and ffmpeg. Nothing outside `eyepiece.manim` imports either.
 
 ## Quickstart
 
@@ -253,23 +242,18 @@ contact sheet at the cues and events that matter.
   `ep.style.snapshot_profile`, which captures the active hwostyle appearance as a
   read-only `ep.style.RenderProfile`.
 - **`ep.mpl`.** `ep.mpl.render` and `ep.mpl.animate` for Matplotlib stills and movies.
-- **`ep.manim`.** `ep.manim.render` and `ep.manim.animate` for native Manim Community
-  objects, usable in a Manim scene or a Manim Slides deck, with `ep.manim.Units` for
-  point sizes and `ep.manim.ensure_font` for Pango fonts.
 
 ## Where to go next
 
 Read {doc}`contract <explanation/contract>` to predict what any primitive will
 do with the arguments you hand it and what you get back. Read
-{doc}`prepared views <explanation/prepared-views>` to prepare a scene once for figures,
-movies, and talks, and
-{doc}`Rendering in Manim <explanation/rendering-in-manim>` to present one. Read
+{doc}`prepared views <explanation/prepared-views>` to prepare a scene once for
+figures and movies. Read
 {doc}`viz-convention <viz-convention>` if you maintain a simulation library
 and want its own types to plot themselves without eyepiece ever learning
-about them. Read {doc}`the clock <explanation/clock>` for timing and motion rules,
-{doc}`narration design <explanation/narration-design>` for speech and cues, and
-{doc}`Eyepiece and Manim <explanation/eyepiece-and-manim>` for the motion
-comparison. The API reference documents every signature.
+about them. Read {doc}`the clock <explanation/clock>` for timing and motion rules
+and {doc}`narration design <explanation/narration-design>` for speech and cues.
+The API reference documents every signature.
 
 The tutorials build {doc}`a still <tutorials/still>`,
 {doc}`a silent build-up <tutorials/build-up>` and
@@ -380,8 +364,6 @@ explanation/clock
 explanation/evidence
 explanation/narration-design
 explanation/prepared-views
-explanation/eyepiece-and-manim
-explanation/rendering-in-manim
 viz-convention
 ```
 

@@ -28,7 +28,7 @@ import sys
 
 blocked = (
     "eyepiece.render", "eyepiece._render_pool", "eyepiece._render_poster",
-    "eyepiece._render_variants", "manim", "torch", "hwoutils",
+    "eyepiece._render_variants", "torch", "hwoutils",
 )
 
 class Blocker:

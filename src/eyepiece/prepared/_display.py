@@ -1,12 +1,9 @@
 """Shared numeric display mapping: validity, normalization, bounds, opacity.
 
-Every prepared renderer (``eyepiece.mpl``, ``eyepiece.manim``) maps a
-scientific array to a display value the same way, through the functions
-here, so an image and its colorbar -- or an image rendered twice by two
-different renderers -- never disagree about where a value sits on its
-scale. This module imports only the standard library and NumPy; it never
-picks a colormap or a color itself (that is ``eyepiece.style``'s job,
-snapshotted into a ``RenderProfile`` and handed in).
+``eyepiece.mpl`` uses the same mapping for an image and its colorbar so
+they agree on where each value sits on the scale. This module imports
+only the standard library and NumPy. ``eyepiece.style`` supplies the colors
+and colormaps through a ``RenderProfile`` snapshot.
 
 Validity throughout combines two independent sources: an explicit
 ``valid`` array (``False`` marks a scientifically invalid sample, e.g. a

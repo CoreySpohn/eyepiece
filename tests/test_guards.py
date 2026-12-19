@@ -85,24 +85,12 @@ def _blocked_import(statement, banned_names, banned_tops):
     return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
 
 
-def test_prepared_import_avoids_matplotlib_and_manim():
-    """`import eyepiece.prepared` must not load pyplot, manim, or simulation libs."""
+def test_prepared_import_avoids_matplotlib():
+    """`import eyepiece.prepared` must not load pyplot or simulation libs."""
     out = _blocked_import(
         "import eyepiece.prepared",
         ("matplotlib.pyplot",),
-        ("manim", "manim_slides", *FORBIDDEN_LIBS),
-    )
-    assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "ok"
-
-
-def test_base_and_matplotlib_imports_work_without_manim():
-    """`import eyepiece` and `import eyepiece.mpl` never need Manim."""
-    out = _blocked_import(
-        "import eyepiece, eyepiece.mpl\n"
-        "eyepiece.plot.imshow_log, eyepiece.render.Animation, eyepiece.mpl.render",
-        (),
-        ("manim", "manim_slides"),
+        FORBIDDEN_LIBS,
     )
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == "ok"
@@ -117,15 +105,14 @@ def test_import_blocker_really_blocks():
 
 def test_submodule_attribute_access_imports_the_submodule():
     """`ep._style` works on a fresh `import eyepiece`, as scripts use it."""
-    out = _blocked_import(
+    code = (
         "import eyepiece as ep\n"
         "assert ep._style.neutral is not None\n"
-        "assert callable(ep.mpl.render)",
-        (),
-        ("manim", "manim_slides"),
+        "assert callable(ep.plot.imshow_log)\n"
+        "assert callable(ep.render.Animation)\n"
+        "assert callable(ep.mpl.render)"
     )
-    assert out.returncode == 0, out.stderr
-    assert out.stdout.strip() == "ok"
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 def test_unknown_attribute_still_raises_attribute_error():
@@ -143,10 +130,7 @@ import eyepiece
 # Import every submodule first. Importing a submodule binds its name on the
 # package, which would shadow a lazily exported name spelled the same way.
 for info in pkgutil.walk_packages(eyepiece.__path__, "eyepiece."):
-    try:
-        importlib.import_module(info.name)
-    except ImportError:
-        pass  # an optional renderer (e.g. Manim) that is not installed
+    importlib.import_module(info.name)
 
 bad = []
 for name, (module_name, attr_name) in (

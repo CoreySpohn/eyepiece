@@ -164,7 +164,7 @@ that a reader interprets as probability has to be the probability. Even when it
 is, opacity is the weakest quantitative channel there is, so a probability the
 figure depends on belongs on position: order the draws and draw the interval,
 or let the mass be carried by the density of equally weighted draws, which is a
-count and reads as one. The prepared renderers' weight mapping is relative
+count and reads as one. The prepared renderer's weight mapping is relative
 emphasis rather than probability for this reason: opacity runs linearly from
 0.15 at zero weight to 0.80 at the heaviest weight on the panel, so every
 candidate stays visible, and any probability claim is left to a quantitative

@@ -12,8 +12,8 @@ physical times, and rejects any other declared sample kind. Every frame is a
 complete state. Evaluation is left sample-and-hold, and a clock label reports
 the acquisition time of the sample shown. Presentation duration and frame
 rate choose an output schedule, `ceil(run_time * fps)` times spanning the
-first sample through the last, that both renderers use; neither renderer
-interpolates between samples or reevaluates a simulation.
+first sample through the last. `eyepiece.mpl.animate` follows this schedule
+without interpolating between samples or reevaluating a simulation.
 
 ## Presentation time is a separate clock
 

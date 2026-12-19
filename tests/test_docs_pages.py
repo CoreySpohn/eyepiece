@@ -12,8 +12,6 @@ EXPLANATION_NAMES = (
     "evidence",
     "narration-design",
     "prepared-views",
-    "eyepiece-and-manim",
-    "rendering-in-manim",
 )
 REFERENCE_NAMES = ("attention-moves", "clip-checks", "motion-contract")
 PAGES = [
@@ -174,24 +172,6 @@ def test_clock_has_no_reference_lists():
     assert "## Motion contract" not in clock
     assert "## Two spans, two uses" not in clock
     assert not re.search(r"^- `moves` is", clock, re.M)
-
-
-def test_manim_parity_cell_lists_all_rows():
-    page = DOCS / "explanation" / "eyepiece-and-manim.md"
-    cells = check_page(page.read_text())
-    assert cells, "The parity table needs an executable cell"
-    code = "\n".join(cells)
-    for name in (
-        "FadeIn",
-        "Create",
-        "Indicate",
-        "Circumscribe",
-        "Write",
-        "Transform",
-        "TransformMatchingTex",
-        "rate functions",
-    ):
-        assert re.search(rf'^\s+"{re.escape(name)}[", ]', code, re.M), name
 
 
 def test_land_an_answer_stays_inside_the_axes():

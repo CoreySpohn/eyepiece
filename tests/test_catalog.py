@@ -21,7 +21,6 @@ NAMESPACES = (
     "eyepiece.prepared",
     "eyepiece.motifs",
     "eyepiece.mpl",
-    "eyepiece.manim",
     "eyepiece.style",
 )
 
@@ -50,13 +49,6 @@ INSTANCES = {
     "stage": "motion.Stage",
 }
 NAME = re.compile(r"[A-Za-z_][\w.]*")
-
-
-def _module(name):
-    """Import a namespace, skipping the optional Manim one when it is absent."""
-    if name == "eyepiece.manim":
-        pytest.importorskip("manim")
-    return importlib.import_module(name)
 
 
 def _catalog_paths():
@@ -106,7 +98,7 @@ def _resolve(dotted):
     if head in INSTANCES:
         return _resolve(".".join((INSTANCES[head], *rest)))
     elif head in PREFIXES:
-        obj = _module(PREFIXES[head])
+        obj = importlib.import_module(PREFIXES[head])
     else:
         assert head in eyepiece.__all__, f"{head!r} needs its canonical task namespace"
         obj = getattr(eyepiece, head)
@@ -122,7 +114,7 @@ def _resolve(dotted):
 
 @pytest.mark.parametrize("namespace", NAMESPACES)
 def test_catalog_lists_every_public_name(namespace):
-    public = getattr(_module(namespace), "__all__", ())
+    public = getattr(importlib.import_module(namespace), "__all__", ())
     paths = _catalog_paths()
     missing = sorted(
         _canonical_path(namespace, name)
@@ -137,10 +129,7 @@ def test_catalog_lists_every_public_name(namespace):
 def test_not_cataloged_names_are_public():
     public = set()
     for namespace in NAMESPACES:
-        try:
-            public.update(getattr(_module(namespace), "__all__", ()))
-        except pytest.skip.Exception:
-            continue
+        public.update(getattr(importlib.import_module(namespace), "__all__", ()))
     assert set(NOT_CATALOGED) <= public
 
 
@@ -158,7 +147,7 @@ def _check_use_span(span):
     assert name not in CANONICAL_ALIASES, f"{span!r}: use {CANONICAL_ALIASES.get(name)}"
     if head in PREFIXES and head not in {"ep", "synth"}:
         assert rest, span
-        assert rest[0] in _module(PREFIXES[head]).__all__, span
+        assert rest[0] in importlib.import_module(PREFIXES[head]).__all__, span
     obj = _resolve(match.group(0).rstrip("."))
     call = span[match.end() :]
     if obj is None or not call.startswith("(") or not callable(obj):
@@ -179,9 +168,6 @@ def test_catalog_names_resolve():
     for span in _use_cells():
         try:
             _check_use_span(span)
-        except pytest.skip.Exception:
-            # Only the optional Manim namespace can be skipped by _module.
-            continue
         except Exception as exc:
             failures.append(f"{span!r}: {type(exc).__name__}: {exc}")
     assert not failures, "Invalid catalog entries:\n" + "\n".join(failures)

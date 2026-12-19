@@ -1,8 +1,7 @@
 name: CI
 
 # Replaces tests.yml. Quick tier on every push and pull request, docs with executed
-# examples, and the slow tier on a nightly schedule. Renderer dependencies are
-# installed for both test tiers; the required-Manim guard rejects missing Manim.
+# examples, and the slow tier on a nightly schedule.
 
 on:
   push:
@@ -48,7 +47,6 @@ jobs:
     # Runaway guard only: three times the cold median job time per lane (set from the report runs).
     timeout-minutes: ${{ matrix.precision == 'float64' && 30 || 30 }}
     env:
-      EYEPIECE_REQUIRE_MANIM: "1"
       JAX_PLATFORMS: cpu
       XLA_FLAGS: --xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1
       JAX_COMPILATION_CACHE_DIR: ${{ github.workspace }}/.jax_cache
@@ -79,17 +77,17 @@ jobs:
             jax-${{ runner.os }}-py${{ matrix.python-version }}-${{ matrix.precision }}-${{ hashFiles('pyproject.toml', '.github/sibling-pins.txt') }}-
             jax-${{ runner.os }}-py${{ matrix.python-version }}-${{ matrix.precision }}-
 
-      - name: Install Cairo, Pango, fonts, and ffmpeg
+      - name: Install fonts and ffmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libcairo2-dev libpango1.0-dev pkg-config fonts-dejavu-core ffmpeg
+          sudo apt-get install --no-install-recommends -y fonts-dejavu-core ffmpeg
 
       - name: Install the package and test tools
         run: |
           uv venv .venv --python ${{ matrix.python-version }}
           echo "VIRTUAL_ENV=$PWD/.venv" >> "$GITHUB_ENV"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          uv pip install --python .venv/bin/python -e ".[test,manim]" "orbix>=2.0" \
+          uv pip install --python .venv/bin/python -e ".[test]" "orbix>=2.0" \
             --override .github/sibling-pins.txt ruff==0.17.3 deptry ty==0.0.96
 
       - name: Lint and formatting
@@ -120,7 +118,6 @@ jobs:
             --junitxml=junit-quick.xml
 
       # The existing no-ffmpeg test deliberately skips when ffmpeg is installed.
-      # Manim skips still fail through the conftest guard.
       - name: Job summary
         if: always()
         env:
@@ -169,16 +166,16 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
 
-      - name: Install Cairo, Pango, fonts, and ffmpeg
+      - name: Install fonts and ffmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libcairo2-dev libpango1.0-dev pkg-config fonts-dejavu-core ffmpeg
+          sudo apt-get install --no-install-recommends -y fonts-dejavu-core ffmpeg
 
       - name: Install docs dependencies
         run: |
           uv venv .venv --python 3.12
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          uv pip install --python .venv/bin/python -e ".[docs,manim]" --override .github/sibling-pins.txt
+          uv pip install --python .venv/bin/python -e ".[docs]" --override .github/sibling-pins.txt
 
       # Preserve the Sphinx build and execute every gallery cell on each run.
       - name: Build the documentation
@@ -191,8 +188,6 @@ jobs:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'not slow')
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      EYEPIECE_REQUIRE_MANIM: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -204,16 +199,16 @@ jobs:
           enable-cache: true
           cache-dependency-glob: "pyproject.toml"
 
-      - name: Install Cairo, Pango, fonts, and ffmpeg
+      - name: Install fonts and ffmpeg
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libcairo2-dev libpango1.0-dev pkg-config fonts-dejavu-core ffmpeg
+          sudo apt-get install --no-install-recommends -y fonts-dejavu-core ffmpeg
 
       - name: Install the package and test tools
         run: |
           uv venv .venv --python 3.12
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-          uv pip install --python .venv/bin/python -e ".[test,manim]" "orbix>=2.0" \
+          uv pip install --python .venv/bin/python -e ".[test]" "orbix>=2.0" \
             --override .github/sibling-pins.txt
 
       - name: Slow tier (hypothesis nightly profile)

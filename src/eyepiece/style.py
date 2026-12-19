@@ -1,6 +1,6 @@
-"""Explicit appearance snapshots for prepared-view renderers.
+"""Explicit appearance snapshots for prepared views.
 
-`eyepiece.prepared` and its renderers (`eyepiece.mpl`, `eyepiece.manim`)
+`eyepiece.prepared` and its renderer `eyepiece.mpl`
 never pick a color or a colormap themselves; they take a `RenderProfile`
 snapshot and, for named scientific sources, a `SourceCast`. Building
 either of those is this module's prepared-view job, and it is the only module in
@@ -263,9 +263,9 @@ class SourceCast:
 
     `eyepiece.style.SourceStyles` is the Matplotlib-side counterpart: it resolves
     each name's color when it is built, for the primitives that draw
-    straight onto an Axes. Use a cast with the prepared-view renderers
-    (`eyepiece.mpl`, `eyepiece.manim`), and `eyepiece.motifs.MotifSet` when an
-    object should keep its look by key rather than by list position.
+    straight onto an Axes. Use a cast with `eyepiece.mpl`. Use
+    `eyepiece.motifs.MotifSet` when an object should keep its look by key
+    rather than by list position.
 
     Args:
         names: Source names, in slot-assignment order. Every name must be

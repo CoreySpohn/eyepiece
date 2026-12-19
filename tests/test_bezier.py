@@ -1,7 +1,6 @@
 """Cubic outline alignment: the pieces a morph is built from."""
 
 import numpy as np
-import pytest
 from matplotlib.font_manager import FontProperties
 from matplotlib.path import Path
 from matplotlib.textpath import TextPath
@@ -230,7 +229,7 @@ def test_four_glyphs_into_twelve_stack_copies_of_the_four():
     assert al.index_b == tuple(range(12)) and not any(al.copy_b)
 
 
-def test_uneven_counts_spread_the_copies_as_manim_does():
+def test_uneven_counts_spread_the_copies_across_the_group():
     al = _bezier.align_groups(
         [_glyph("a"), _glyph("b"), _glyph("c")], [_glyph("1")] * 5
     )
@@ -261,71 +260,3 @@ def test_flatten_gives_matching_vertices_and_codes_for_aligned_pairs():
     assert va.shape == vb.shape and np.array_equal(ca, cb)
     assert np.isfinite(va).all() and np.isfinite(vb).all()
     assert ca[0] == Path.MOVETO and (ca == Path.MOVETO).sum() == 3
-
-
-def test_alignment_matches_manim_when_it_is_installed():
-    manim = pytest.importorskip("manim")
-
-    def to_vmobject(contours):
-        vm = manim.VMobject()
-        vm.set_points(
-            np.vstack(
-                [np.hstack([curve, np.zeros((4, 1))]) for c in contours for curve in c]
-            )
-        )
-        return vm
-
-    for first, second in (("0", "1"), ("8", "0"), ("1", "8"), ("g", "i"), ("B", "o")):
-        ca, cb = _glyph(first), _glyph(second)
-        ma, mb = to_vmobject(ca), to_vmobject(cb)
-        ma.align_points(mb)
-        a, b = _bezier.align(ca, cb)
-        got_a = np.vstack([c.reshape(-1, 2) for c in a])
-        got_b = np.vstack([c.reshape(-1, 2) for c in b])
-        assert np.allclose(got_a, ma.points[:, :2], atol=1e-12)
-        assert np.allclose(got_b, mb.points[:, :2], atol=1e-12)
-
-
-def test_group_alignment_matches_manim_padding_and_copy_flags():
-    manim = pytest.importorskip("manim")
-
-    def vmobject(char):
-        vm = manim.VMobject()
-        vm.set_fill(opacity=1.0)
-        vm.set_points(
-            np.vstack(
-                [
-                    np.hstack([curve, np.zeros((4, 1))])
-                    for contour in _glyph(char)
-                    for curve in contour
-                ]
-            )
-        )
-        return vm
-
-    for chars_a, chars_b in (
-        ("abc", "12345"),
-        ("abcdefghijkl", "0.24"),
-        ("0.24", "ab"),
-    ):
-        ga = manim.VGroup(*[vmobject(c) for c in chars_a])
-        gb = manim.VGroup(*[vmobject(c) for c in chars_b])
-        ga.align_submobjects(gb)
-        mine = _bezier.align_groups(
-            [_glyph(c) for c in chars_a], [_glyph(c) for c in chars_b]
-        )
-        assert len(ga.submobjects) == len(mine.a) == len(gb.submobjects)
-        for k, (ma, mb) in enumerate(zip(ga.submobjects, gb.submobjects, strict=True)):
-            # Manim's copies are faded to zero opacity; the originals are not.
-            assert (ma.get_fill_opacity() == 0.0) == mine.copy_a[k]
-            assert (mb.get_fill_opacity() == 0.0) == mine.copy_b[k]
-            ref_a = chars_a[mine.index_a[k]]
-            ref_b = chars_b[mine.index_b[k]]
-            assert np.allclose(
-                ma.points[:, :2],
-                np.vstack([c.reshape(-1, 2) for c in _glyph(ref_a)]),
-            )
-            assert np.allclose(
-                mb.points[:, :2],
-                np.vstack([c.reshape(-1, 2) for c in _glyph(ref_b)]),
-            )
